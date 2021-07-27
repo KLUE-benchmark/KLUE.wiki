@@ -3,7 +3,7 @@
 `roberta`와는 다르게 `klue/roberta`의 `max_length`는 512가 아닌 510 입니다.
 
 
-## Why this happened?
+## Why did it happen?
 
 #### 1. [`fairseq`의 `roberta` pretraining 학습 문서](https://github.com/pytorch/fairseq/blob/v0.10.0/examples/roberta/README.pretraining.md#2-train-roberta-base)를 보면 `max_position`을 512로 가이드하고 있음
 
