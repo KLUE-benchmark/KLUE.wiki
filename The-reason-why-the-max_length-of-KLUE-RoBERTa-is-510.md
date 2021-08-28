@@ -1,11 +1,11 @@
 ## Issue description
 
-`roberta`와는 다르게 `klue/roberta`의 `max_length`는 512가 아닌 510 입니다.
+Unlike `roberta`, `max_length` of our `klue/roberta` is 510, not 512.
 
 
 ## Why did it happen?
 
-#### 1. [`fairseq`의 `roberta` pretraining 학습 문서](https://github.com/pytorch/fairseq/blob/v0.10.0/examples/roberta/README.pretraining.md#2-train-roberta-base)를 보면 `max_position`을 512로 가이드하고 있음
+#### 1. According to [a `roberta` pertraining guideline of `fairseq`](https://github.com/pytorch/fairseq/blob/v0.10.0/examples/roberta/README.pretraining.md#2-train-roberta-base), a suggested value of `max_positions` is 512.
 
 ```
 TOTAL_UPDATES=125000    # Total number of training steps
@@ -17,7 +17,7 @@ MAX_SENTENCES=16        # Number of sequences per batch (batch size)
 UPDATE_FREQ=16          # Increase the batch size 16x
 ```
 
-#### 2. [`padding_idx`를 vocab에 지정하지 않았을 때에는 자동으로 `padding_idx=1`이 됨](https://github.com/pytorch/fairseq/blob/97969ac5f52090fd172f508975a3e9069c57e1af/fairseq/data/dictionary.py#L35)
+#### 2. [A default `padding_idx` is 1, unless it is predefined in vocab](https://github.com/pytorch/fairseq/blob/97969ac5f52090fd172f508975a3e9069c57e1af/fairseq/data/dictionary.py#L35)
 
 ```python
 class Dictionary:
@@ -46,7 +46,7 @@ class Dictionary:
         self.nspecial = len(self.symbols)
 ```
 
-#### 3. [`fairseq`에서 모델 학습 시 `position_id`를 부여할 때 `padding_idx`를 기준으로 1을 더한 값을 지정](https://github.com/pytorch/fairseq/blob/ba5f829f64d2adf9de4502dab94abf0a1a54106b/fairseq/utils.py#L168)
+#### 3. [Based on the `fairseq` implementation, position embedding ids start from `padding_idx` + 1](https://github.com/pytorch/fairseq/blob/ba5f829f64d2adf9de4502dab94abf0a1a54106b/fairseq/utils.py#L168)
 
 ```python
 def make_positions(tensor, padding_idx, onnx_trace=False):
@@ -62,9 +62,9 @@ def make_positions(tensor, padding_idx, onnx_trace=False):
         torch.cumsum(mask, dim=1).type_as(mask) * mask
     ).long() + padding_idx
 ```
-- `position_id`가 2 (`padding_idx + 1`) ~ 512 (`max_positions`) 으로 설정됨
-- 즉, `max_length=510`이 됨
-- `roberta`는 `max_positions_embeddings=514`로 지정하여 `max_length=512`가 가능
+- `position_id` is set to 2 (`padding_idx + 1`) ~ 512 (`max_positions`) 으로 설정됨
+- which implies, `max_length=510`
+- The (English) `roberta` has no such issue because `max_positions_embeddings` was set to 514
   - [`roberta-base/config.json`](https://huggingface.co/roberta-base/blob/main/config.json)
 ```
 { 
@@ -115,9 +115,9 @@ def make_positions(tensor, padding_idx, onnx_trace=False):
 }
 ```
 
-#### 4. `huggingface`에서도 `fairseq`를 고려하여 `padding_idx` 기준의 상대적인 `position_id`를 부여하고 config에도 `pad_token_id=1`을 사용
+#### 4. `huggingface` implementation makes position embedding ids (`position_id`) ranging from `padding_idx` + 1, following `fairseq`, to `padding_idx` + `max_length` + 1
 
-- [`huggingface`에서는 `position_embedding`을 구성할 때 `max_seq_length` 만큼 구성](https://github.com/huggingface/transformers/blob/v4.6.0/src/transformers/models/roberta/modeling_roberta.py#L141)하기 때문에 `max_seq_length=512` 일 때 `position_id`가 2 ~ 514가 됨
+- [Since `huggingface` build position embeddings using `max_seq_length`](https://github.com/huggingface/transformers/blob/v4.6.0/src/transformers/models/roberta/modeling_roberta.py#L141), we have to use `max_seq_length=510` to avoid `indexerror`.
 ```python
 def create_position_ids_from_inputs_embeds(self, inputs_embeds):
     """
@@ -134,4 +134,3 @@ def create_position_ids_from_inputs_embeds(self, inputs_embeds):
     )
     return position_ids.unsqueeze(0).expand(input_shape)
 ```
-- 그래서 `max_seq_length=512`를 지정하면 사전학습 때와는 달리 `max_position_id`가 514가 되어서 indexerror가 발생. `max_seq_length=510`으로 해야 `max_position_id`가 512가 되어 터지지 않고 학습이 진행됨
