@@ -62,7 +62,7 @@ def make_positions(tensor, padding_idx, onnx_trace=False):
         torch.cumsum(mask, dim=1).type_as(mask) * mask
     ).long() + padding_idx
 ```
-- `position_id` is set to 2 (`padding_idx + 1`) ~ 512 (`max_positions`) 으로 설정됨
+- `position_id` is set to 2 (`padding_idx + 1`) ~ 512 (`max_positions`)
 - which implies, `max_length=510`
 - The (English) `roberta` has no such issue because `max_positions_embeddings` was set to 514
   - [`roberta-base/config.json`](https://huggingface.co/roberta-base/blob/main/config.json)
