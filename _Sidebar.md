@@ -11,5 +11,4 @@
 
 ## KLUE-RoBERTa Issue
 
-- [`max_length`](https://github.com/KLUE-benchmark/KLUE/wiki/KLUE-RoBERTa%EC%9D%98-max_length%EA%B0%80-510%EC%9D%B8-%EC%9D%B4%EC%9C%A0)
 - [`special_token_id`](https://github.com/KLUE-benchmark/KLUE/wiki/KLUE-RoBERTa%EC%9D%98-special_token_id-%EC%9D%B4%EC%8A%88)
